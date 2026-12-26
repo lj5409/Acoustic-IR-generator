@@ -192,21 +192,11 @@ class AcousticIRApp:
         paned.add(left_pane, weight=0)
         paned.add(right_pane, weight=1)
 
-        # Left column: Notebook (Basic / Advanced)
-        self._notebook = ttk.Notebook(left_pane)
-        self._notebook.pack(fill="both", expand=True)
-
-        self._basic_tab = ttk.Frame(self._notebook, padding=8)
-        self._advanced_tab = ttk.Frame(self._notebook, padding=8)
-        self._notebook.add(self._basic_tab, text="Basic")
-        self._notebook.add(self._advanced_tab, text="Advanced")
-
-        self._build_basic_tab()
-        self._build_advanced_tab()
-
-        # Bottom of left column: Generate / Cancel + progress
+        # Bottom of left column: pack FIRST (side="bottom") so Generate / Cancel
+        # and progress bar remain permanently visible regardless of window height
+        # or Windows DPI scaling.
         action_frame = ttk.Frame(left_pane, padding=(0, 8, 0, 0))
-        action_frame.pack(fill="x")
+        action_frame.pack(side="bottom", fill="x")
 
         btn_row = ttk.Frame(action_frame)
         btn_row.pack(fill="x")
@@ -222,12 +212,81 @@ class AcousticIRApp:
         self._status_lbl = ttk.Label(action_frame, anchor="w", wraplength=380)
         self._status_lbl.pack(fill="x")
 
+        # Left column: Notebook (Basic / Advanced)
+        self._notebook = ttk.Notebook(left_pane)
+        self._notebook.pack(side="top", fill="both", expand=True)
+
+        self._basic_tab = ttk.Frame(self._notebook)
+        self._advanced_tab = ttk.Frame(self._notebook, padding=8)
+        self._notebook.add(self._basic_tab, text="Basic")
+        self._notebook.add(self._advanced_tab, text="Advanced")
+
+        self._build_basic_tab()
+        self._build_advanced_tab()
+
         # Right column
         self._build_right_pane(right_pane)
 
+    def _is_descendant_of(self, widget: Any, ancestor: Any) -> bool:
+        cur = widget
+        while cur is not None:
+            if cur == ancestor:
+                return True
+            cur = getattr(cur, "master", None)
+        return False
+
     def _build_basic_tab(self) -> None:
+        tk = self._tk
         ttk = self._ttk
-        parent = self._basic_tab
+
+        # Scrollable container so all 9 algorithm variants + output folder remain
+        # accessible on compact or high-DPI screens without clipping actions.
+        bg = ttk.Style().lookup("TFrame", "background") or ""
+        canvas_kwargs: dict[str, Any] = {
+            "highlightthickness": 0,
+            "borderwidth": 0,
+            "width": 390,
+        }
+        if bg:
+            canvas_kwargs["background"] = bg
+
+        basic_canvas = tk.Canvas(self._basic_tab, **canvas_kwargs)
+        basic_scroll = ttk.Scrollbar(
+            self._basic_tab, orient="vertical", command=basic_canvas.yview
+        )
+        basic_canvas.configure(yscrollcommand=basic_scroll.set)
+        basic_scroll.pack(side="right", fill="y")
+        basic_canvas.pack(side="left", fill="both", expand=True)
+
+        parent = ttk.Frame(basic_canvas, padding=8)
+        win_id = basic_canvas.create_window((0, 0), window=parent, anchor="nw")
+
+        def _sync_scrollregion(_event: Any = None) -> None:
+            basic_canvas.configure(scrollregion=basic_canvas.bbox("all"))
+
+        def _sync_inner_width(event: Any) -> None:
+            basic_canvas.itemconfigure(win_id, width=event.width)
+
+        parent.bind("<Configure>", _sync_scrollregion)
+        basic_canvas.bind("<Configure>", _sync_inner_width)
+
+        def _on_mousewheel(event: Any) -> None:
+            if not self._is_descendant_of(event.widget, self._basic_tab):
+                return
+            if basic_canvas.yview() == (0.0, 1.0):
+                return
+            delta = getattr(event, "delta", 0)
+            if delta:
+                step = -1 if delta > 0 else 1
+                basic_canvas.yview_scroll(step, "units")
+            elif getattr(event, "num", None) == 4:
+                basic_canvas.yview_scroll(-1, "units")
+            elif getattr(event, "num", None) == 5:
+                basic_canvas.yview_scroll(1, "units")
+
+        self.root.bind("<MouseWheel>", _on_mousewheel, add="+")
+        self.root.bind("<Button-4>", _on_mousewheel, add="+")
+        self.root.bind("<Button-5>", _on_mousewheel, add="+")
 
         # Input files
         self._inputs_frame = ttk.LabelFrame(parent, padding=6)

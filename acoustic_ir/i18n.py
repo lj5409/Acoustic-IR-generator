@@ -12,16 +12,19 @@ STRINGS: dict[str, dict[str, str]] = {
         "recording_guide_body": (
             "For the most accurate, pedal-ready acoustic IR:\n\n"
             "1. Record simultaneously: feed your guitar's piezo/pickup straight into "
-            "channel 1 (DI) and a condenser/dynamic mic aimed at the 12th fret or body "
-            "sweet spot into channel 2.\n"
-            "2. Duration: play for 60–75 seconds (minimum 20 s for Cuki/Octave GEQ, "
-            "51 s+ for Octave JF45). Mix full open chords, strumming, and fingerpicking "
-            "across the fretboard.\n"
-            "3. Levels: keep both tracks peaking around -12 to -6 dBFS with zero clipping.\n"
-            "4. Format: mono WAV at 44.1 kHz or 48 kHz (24-bit recommended). If using "
-            "higher rates or stereo files, the app extracts Ch 1 and can resample.\n"
-            "5. Consistency: hold a steady playing position during the take so the mic "
-            "phase and tone stay consistent."
+            "channel 1 (DI, flat EQ, no FX) and a condenser/dynamic mic aimed at the "
+            "12th–14th fret (25–40 cm away, headphones only) into channel 2.\n"
+            "2. Duration (60–75 s): Cuki/Octave GEQ require at least 20 s and fit on "
+            "seconds 10–20 (keep 10–20 s full with no silence); Octave JF45 needs 51 s+.\n"
+            "3. Levels: keep both tracks peaking around -12 to -6 dBFS with zero clipping, "
+            "and keep normal playing peaks above -15 dBFS so JF45 segments pass.\n"
+            "4. What to play: mix open-chord strumming, steady fingerpicking across low "
+            "to high frets (up to 12th+ fret), and a smooth full-range scale.\n"
+            "5. Avoid percussive techniques: do NOT include body tapping/percussion, "
+            "slap/chuck mutes, fret buzz, or talking — they skew the Mic/Piezo ratio. "
+            "Hold a steady playing position throughout the take.\n"
+            "6. Format: two separate mono WAVs at 44.1 kHz or 48 kHz (24-bit recommended).\n\n"
+            "See RECORDING_INSTRUCTIONS.md for the complete recording guide."
         ),
         "close": "Close",
         # Tabs
@@ -182,14 +185,18 @@ STRINGS: dict[str, dict[str, str]] = {
         "recording_guide_title": "60–75 秒录音指南",
         "recording_guide_body": (
             "为获得最准确、可直接导入效果器的声学 IR，建议按以下方式录音：\n\n"
-            "1. 同步录制：将吉他压电拾音器 (Pickup/DI) 直连声卡第 1 通道，将电容/动圈麦克风"
-            "对准 12 品或琴体甜点位置接入第 2 通道。\n"
-            "2. 录音时长：建议演奏 60–75 秒（Cuki/Octave GEQ 至少需要 20 秒，Octave JF45 需要 "
-            "51 秒以上）。内容应涵盖开放和弦、扫弦与指弹，覆盖高中低把位。\n"
-            "3. 电平控制：两轨峰值保持在 -12 至 -6 dBFS 之间，避免削波失真 (clipping)。\n"
-            "4. 文件格式：推荐使用 44.1 kHz 或 48 kHz 单声道 WAV（24-bit 最佳）。如导入多声道或"
-            "更高采样率文件，程序会自动提取第 1 声道并支持重采样。\n"
-            "5. 保持稳定：录音过程中尽量保持坐姿和拾音距离一致，以保证麦克风相位和音色连贯。"
+            "1. 同步录制：将吉他压电拾音器 (Pickup/DI，EQ打平、关效果器) 直连声卡第 1 通道，"
+            "电容/动圈麦对准 12–14 品交界处（距离 25–40 cm，戴耳机监听）接入第 2 通道。\n"
+            "2. 录音时长（60–75 秒）：Cuki/Octave GEQ 至少需要 20 秒且固定使用第 10–20 秒校准"
+            "（此区间务必饱满无停顿）；Octave JF45 需要 51 秒以上。\n"
+            "3. 电平控制：两轨峰值保持在 -12 至 -6 dBFS，绝对避免削波；常规弹奏峰值需明显高于 "
+            "-15 dBFS（确保 JF45 分段有效）。\n"
+            "4. 弹奏内容：涵盖低把位开放和弦扫弦、饱满指弹分解、中高把位（5–12 品）和弦及"
+            "全指板连贯音阶，均匀激发全频段。\n"
+            "5. 避坑注意：严禁加入箱体敲击/打板、大力拍弦闷音、刻意滑弦噪音或说话（会严重扭曲"
+            "麦/压电频响比值）；全程保持坐姿与麦距稳定。\n"
+            "6. 文件格式：两个独立的 44.1 kHz 或 48 kHz 单声道 WAV（推荐 24-bit）。\n\n"
+            "完整录音指南与演奏脚本请参阅项目根目录的 RECORDING_INSTRUCTIONS.md。"
         ),
         "close": "关闭",
         # Tabs

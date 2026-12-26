@@ -120,9 +120,14 @@ Common CLI options: `--variants default|all|<id,id,...>`, `--ir-length 2048`, `-
 
 ### 60–75 s Recording Guidelines
 
+See the detailed guide in [RECORDING_INSTRUCTIONS.md](RECORDING_INSTRUCTIONS.md) for mic placement, gain staging, 60–75 s playing script, and technique precautions (including why percussive body tapping / slap mutes must be excluded).
+
+Quick checklist:
+
 - Record piezo (DI) and reference microphone simultaneously on separate mono channels.
-- Play **60–75 seconds** mixing open chords, strumming, and fingerpicking across the neck (Cuki/Octave GEQ variants require at least 20 s; `octave_jf45` requires 51 s+).
-- Target peaks around **-12 to -6 dBFS** with zero clipping at **44.1 kHz** or **48 kHz** (24-bit recommended).
+- Play **60–75 seconds** mixing open chords, strumming, and fingerpicking across the neck (Cuki/Octave GEQ variants require at least 20 s and calibrate on seconds 10–20; `octave_jf45` requires 51 s+).
+- Target peaks around **-12 to -6 dBFS** with zero clipping (and keep normal peaks well above -15 dBFS for `octave_jf45`) at **44.1 kHz** or **48 kHz** (24-bit recommended).
+- Avoid body percussion/tapping, slap/chuck mutes, monitor bleed, and moving relative to the mic during the take.
 
 ### Available Variants (9)
 
@@ -141,6 +146,10 @@ sudo apt-get install python3-tk libportaudio2
 ```
 
 If `sounddevice`/PortAudio is unavailable, the GUI falls back cleanly to **Export Preview WAVs**.
+
+### Hardware Loader Notes
+
+- **NUX Optima Air (NAI-5)**: See [docs/NUX_OPTIMA_AIR_NAI5_NOTES.md](docs/NUX_OPTIMA_AIR_NAI5_NOTES.md) for measured import normalization behavior (why smooth `merged` IRs import ~8–12 dB quieter on NAI-5 regardless of `Peak`/`Unity` export mode, and recommended lossless gain staging in NAI-5's 32-bit float editor — keeping `merged` at `0 dB` and attenuating hotter slots by `-8` to `-16 dB`).
 
 ### Legacy & Web Boundary
 
