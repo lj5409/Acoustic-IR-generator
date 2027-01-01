@@ -196,7 +196,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "5. 避坑注意：严禁加入箱体敲击/打板、大力拍弦闷音、刻意滑弦噪音或说话（会严重扭曲"
             "麦/压电频响比值）；全程保持坐姿与麦距稳定。\n"
             "6. 文件格式：两个独立的 44.1 kHz 或 48 kHz 单声道 WAV（推荐 24-bit）。\n\n"
-            "完整录音指南与演奏脚本请参阅项目根目录的 RECORDING_INSTRUCTIONS.md。"
+            "完整录音指南与演奏脚本请参阅项目根目录的 RECORDING_INSTRUCTIONS.zh-CN.md。"
         ),
         "close": "关闭",
         # Tabs
