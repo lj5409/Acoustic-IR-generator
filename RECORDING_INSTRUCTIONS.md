@@ -1,160 +1,156 @@
-# 声学吉他 IR 录音指南（Recording Instructions — GEQ 分支）
+# Acoustic Guitar IR Recording Guide
 
-本指南专为本仓库 `GEQ-combination` 分支的 **Acoustic IR Generator（桌面端 GUI 与 CLI）** 编写，结合项目内 9 种算法（`merged`、`vic_orig`、`cuki_py_*`、`octave_*`）的实际 DSP 机制与预检阈值，帮助你录出最干净、最贴近真实麦克风听感、可直接导入效果器的声学吉他脉冲响应（IR）。
+[English](RECORDING_INSTRUCTIONS.md) | [简体中文](RECORDING_INSTRUCTIONS.zh-CN.md) | [Back to README](README.md)
 
-> **核心原则一句话**：IR 本质上是一个**线性滤波器**，用来把「拾音器直录声」映射成「麦克风拾音声」。录音时**麦克风听起来是什么味道，生成的 IR 就会努力还原什么味道**；因此需要**干净、全频段、无杂音、无打板、稳定姿态**地同步录制 **60–75 秒**。
+This guide is tailored for **Acoustic IR Generator (Desktop GUI & Batch CLI)** and reflects the actual DSP behavior and preflight thresholds of all 9 algorithms (`merged`, `vic_orig`, `cuki_py_*`, `octave_*`). Follow these steps to capture clean, accurate, pedal-ready acoustic guitar impulse responses.
+
+> **Core Principle**: An IR is a **linear filter** that maps your direct pickup signal to your reference microphone signal. Whatever the microphone hears during capture is what the IR will try to recreate. You want a **clean, full-spectrum, noise-free, percussion-free, steady-posture** simultaneous take lasting **60–75 seconds**.
 
 ---
 
-## 一、录音准备与信号链说明
+## 1. Setup & Signal Chain
 
-### 1. 双轨同步录制（必须是同一遍演奏）
-你需要同时录下两条独立的单声道音频：
+### 1.1 Simultaneous Dual-Track Capture (Same Performance)
 
-| 轨道 | 接入方式 | 信号链要求 |
+Record two independent mono tracks simultaneously from the exact same take:
+
+| Track | Connection | Signal Chain Rules |
 | --- | --- | --- |
-| **轨道 1：拾音器（Pickup / Piezo）** | 吉他输出直连声卡高阻乐器口（`Hi-Z` / `Inst`）或 DI 盒 | **关闭所有效果器**（压缩、混响、合唱、失真、外部 EQ）。琴载前级 EQ 拨到中间（Flat）。若为双拾音系统（压电 + 贴片/内置麦），请固定为你**实际演出常用的混合比例**，日后加载该 IR 时保持一致。 |
-| **轨道 2：参考麦克风（Reference Mic）** | 小振膜电容麦（SDC）或大振膜电容麦（LDC）直连声卡话放 | **不加压缩、EQ、混响**。无需软件低切（`merged` 算法在 60 Hz 以下已禁止增益提升并做滚降）；仅在环境有极强空调/地板震动轰鸣时，可在话放上轻开 ≤ 40 Hz 低切。 |
+| **Track 1: Pickup / Piezo** | Guitar output straight into your audio interface `Hi-Z` / `Inst` input or DI box | **Disable all FX** (compression, reverb, chorus, drive, external EQ). Set onboard preamp EQ to **Flat (center)**. If you use a dual-source pickup (piezo + SBT/internal mic), lock the blend to the **exact ratio you play live** and keep it unchanged when loading the IR. |
+| **Track 2: Reference Mic** | Small-diaphragm condenser (SDC) or large-diaphragm condenser (LDC) into a clean preamp | **No compression, EQ, or reverb**. Software high-pass filtering is unnecessary (`merged` already prevents boosts and rolls off below 60 Hz); only engage a gentle `≤ 40 Hz` preamp HPF if your room has strong HVAC/floor rumble. |
 
-### 2. 麦克风摆位与房间环境
-- **经典均衡摆位**：麦克风对准 **12–14 品指板与琴体交界处**，距离 **25–40 cm**，话筒轴线可略微斜向琴桥侧。
-  - **避坑**：**不要正对音孔**，音孔正前方 100–200 Hz 低频轰鸣极重，会让生成的 IR 声音发闷。
-  - **音色微调**：想更温暖厚实，麦位稍向琴桥移动；想更清晰明亮，麦位稍向 12 品方向移动。
-- **房间声学**：选尽量安静、有窗帘/地毯/床铺等吸音物的房间，人不要贴墙坐。明显的房间混响或驻波会被麦克风录进去，进而被“刻进” IR 里。
-- **监听方式**：**务必戴封闭式耳机监听，或关闭外放监听**。严禁监听音箱出声串入麦克风，否则会引发梳状滤波并拉低双轨相关性。
+### 1.2 Microphone Placement & Room
 
-### 3. 导出格式与同步要求
-- **声道**：两轨分别导出为独立的 **单声道（Mono）WAV**（不要合并导出成左右立体声；若导入多声道 WAV，程序仅取第 1 声道并弹出警告）。
-- **采样率**：推荐 **44.1 kHz** 或 **48 kHz**，且两轨保持一致（多数硬件 IR 效果器如 HX Stomp、Nux Pulse、Sonicake、TC Impulse 原生支持 48 kHz 或 44.1 kHz）。
-- **位深**：推荐 **24-bit PCM**（或 32-bit Float）。
-- **时间同步**：在 DAW 中从**完全相同的起点与终点**导出两轨。
-  - `merged` 算法的 GCC-PHAT 自动时延对齐上限为 **±50 ms**（正常 30 cm 摆位空气延迟仅约 0.9 ms，可精确自动对齐）。如果两轨导出起点错开超过 50 ms，或并非同一遍演奏，相关性评分会低于 `0.15` 并触发预检警告。
-- **片头片尾空白**：同步将开头和结尾的长静音裁到 **0.5–1 秒以内**（两轨必须裁同一区间）。
+- **Classic Balanced Position**: Aim the mic at the **12th–14th fret neck-to-body joint**, **25–40 cm** away, optionally angled slightly toward the bridge.
+  - **Avoid**: **Do NOT aim directly at the soundhole** — the strong 100–200 Hz air resonance there will make your IR boomy and muddy.
+  - **Tonal Fine-Tuning**: Move slightly toward the bridge for extra warmth/body, or slightly toward the 12th fret for more clarity and chime.
+- **Room Acoustics**: Choose a quiet room with soft furnishings (curtains, rugs, bed) and sit away from bare walls. Pronounced room reverb or standing waves captured by the mic will be baked into the IR.
+- **Monitoring**: **Use closed-back headphones or mute your monitors completely.** Never let speaker audio bleed into the microphone, as it creates comb filtering and lowers cross-track correlation.
+
+### 1.3 Export Format & Synchronization
+
+- **Channels**: Export two separate **mono WAV** files (do not combine Pickup = L, Mic = R into a stereo file; if a multi-channel WAV is loaded, the tool extracts channel 1 with a warning).
+- **Sample Rate**: **44.1 kHz** or **48 kHz**, identical on both tracks (most hardware pedals such as HX Stomp, NUX Optima Air / Pulse, Sonicake, and TC Impulse natively expect 48 kHz or 44.1 kHz).
+- **Bit Depth**: **24-bit PCM** recommended (standard 24-bit offers 144 dB dynamic range, well beyond audio interface ADC limits; 32-bit Float is accepted but offers no quality gain on standard 24-bit interfaces).
+- **Time Alignment**: Export both tracks with the **exact same start and end bounds** from your DAW.
+  - `merged`'s GCC-PHAT auto-alignment searches up to **±50 ms** (normal 30 cm acoustic air delay is only ~0.9 ms and aligns accurately). Offsets larger than 50 ms or mismatched takes drop the correlation score below `0.15` and trigger a preflight warning.
+- **Leading/Trailing Silence**: Trim long dead air at the start and end down to **≤ 0.5–1 s** identically on both tracks.
 
 ---
 
-## 二、电平控制（Levels & Gain Staging）
+## 2. Levels & Gain Staging
 
-| 指标 | 推荐范围 | 对应程序内部阈值与后果 |
+| Metric | Target | Internal Tool Threshold & Effect |
 | --- | --- | --- |
-| **峰值（Peak）** | **`-12 dBFS` 至 `-6 dBFS`**（最大扫弦峰值 ≤ `-3 dBFS`） | 最安全且信噪比最佳 |
-| **削波上限** | **0 削波**（绝对不要爆表） | 程序将 `\|x\| ≥ 0.999`（约 `-0.01 dBFS`）判定为削波；超 `0.1%` 触发警告，`merged` 会剔除削波帧，`octave_jf45` 会跳过削波段。削波的非线性谐波会污染频响匹配。 |
-| **最低有效电平** | 常规弹奏峰值 **明显高于 `-15 dBFS`** | 预检在 `RMS < -60 dBFS` 时报错静音；更重要的是 **`octave_jf45` 硬性要求分析分段峰值 ≥ `0.178`（即 `-15.0 dBFS`）**，录得太小声会导致 `octave_jf45` 全部跳过失败，同时放大高频底噪。 |
+| **Peak Level** | **`-12 dBFS` to `-6 dBFS`** (loudest strum ≤ `-3 dBFS`) | Optimal signal-to-noise ratio with safe headroom |
+| **Clipping Limit** | **Zero clipping** | Samples with `\|x\| ≥ 0.999` (~`-0.01 dBFS`) count as clipped. Exceeding `0.1%` raises a warning; `merged` drops clipped frames and `octave_jf45` skips clipped segments. Nonlinear clipping harmonics corrupt the spectral transfer function. |
+| **Minimum Useful Level** | Normal playing peaks **well above `-15 dBFS`** | Preflight rejects silent audio (`RMS < -60 dBFS`). More importantly, **`octave_jf45` strictly requires analysis segment peaks ≥ `0.178` (`-15.0 dBFS`)** — overly quiet recordings cause `octave_jf45` to skip all segments and amplify high-frequency noise. |
 
-**实操调增益方法**：正式录之前，用你这段演奏里**最大力度**的扫弦试弹 5 秒，调声卡两路增益旋钮让两轨峰值落在 **`-8` 到 `-6 dBFS`**，调好后**全程不要再动增益**。
+**Practical Gain-Setting Routine**: Before recording, strum at your **loudest planned intensity** for 5 seconds and set both preamp gains so peaks hit **`-8` to `-6 dBFS`**. Do **not** touch either gain knob for the rest of the take.
 
 ---
 
-## 三、录音时长与关键时间窗（Duration）
+## 3. Duration & Critical Time Windows
 
-- **推荐总时长：`60 – 75 秒`**（连续、稳定、节奏均匀地演奏）。
-- **不同算法的硬性时长要求**（直接对应仓库源码）：
+- **Recommended Total Duration: `60–75 seconds`** of continuous, steady playing.
+- **Hard Algorithm Requirements** (directly from the codebase):
 
-| 算法变体 | 最低时长 | 内部机制说明 |
+| Variant(s) | Minimum Duration | Internal Windowing Mechanism |
 | --- | --- | --- |
-| `merged`、`vic_orig` | 理论 ≥ 2 秒，推荐 ≥ 30 秒 | 时长越充足，Welch 分窗平均与异常帧剔除越稳健 |
-| `cuki_py_std` / `cuki_py_m` / `cuki_py_bld`<br>`octave_geq` / `octave_mph` / `octave_itp` | **≥ 20 秒**（硬性下限） | 跳过开头 ~3 秒，并**固定抽取第 10–20 秒**进行 1/3 倍频程 GEQ 频响校准 |
-| `octave_jf45` | **≥ 51 秒**（44.1 kHz 需 ≥ 50.53 s；48 kHz 需 ≥ 46.42 s） | 固定切分 17 段 × 131,072 采样点，在奇分段中抽取满足电平范围的前 4 段 |
-| 预检总时长上限 | **≤ 600 秒（10 分钟）** | 超过 10 分钟预检会直接报错拦截 |
+| `merged`, `vic_orig` | ≥ 4 s / ≥ 2 s (≥ 30 s recommended) | More audio yields more robust Welch averaging and outlier rejection |
+| `cuki_py_std` / `cuki_py_m` / `cuki_py_bld`<br>`octave_geq` / `octave_mph` / `octave_itp` | **≥ 20 s** (hard minimum) | Skips the first ~3 s and **specifically calibrates 1/3-octave GEQ on seconds 10–20** |
+| `octave_jf45` | **≥ 51 s** (50.53 s @ 44.1 kHz; 46.42 s @ 48 kHz) | Slices 17 fixed segments × 131,072 samples and selects the first 4 odd segments meeting peak criteria |
+| Preflight Max Duration | **≤ 600 s (10 minutes)** | Recordings longer than 10 minutes are rejected by preflight |
 
-> **特别注意「第 10 – 20 秒」黄金校准区**：
-> Cuki Python 与 Octave GEQ 系列会固定使用音频的 **第 10 秒到第 20 秒** 计算 GEQ 频段能量差。因此**第 10–20 秒内绝对不能停顿、不能静音、不能只弹单薄高音或闷音**，务必安排饱满、全频段的和弦演奏！
-
----
-
-## 四、需要弹些什么？（推荐 60–75 秒演奏脚本）
-
-目标是用干净、连贯的琴弦振动，均匀激发吉他 **70 Hz – 16 kHz** 的全部频段，避免某些频率缺少能量而出现拟合“空洞”。可以直接照下面的时间表弹：
-
-1. **0 – 10 秒｜低把位开放和弦扫弦（全频段热身铺底）**
-   - 例如 `E / Em → G → C → D → A / Am`，中慢速均匀扫弦（每和弦 2–4 下），让 6 根弦同时充分共鸣，建立扎实的低频基音（82 Hz 起）与箱体共鸣。
-2. **10 – 25 秒｜饱满开放和弦扫弦 + 均匀分解（黄金校准区）**
-   - 围绕 `C, G, D, Em, Am, F` 交替使用**中等力度扫弦**与**饱满指弹分解和弦**。保持音量稳定、无空白停顿，确保第 10–20 秒在低中高频都有充足能量。
-3. **25 – 45 秒｜把位漫游（低把位 → 5 品 → 7 品 → 9–12 品）**
-   - 逐步向中高把位移动，弹奏横按和弦、高把位开放Voicing、六度/十度双音与分解，充分激发 1 kHz – 8 kHz 中高频与高音区，避免生成的 IR 只适合低把位伴奏、弹高把位旋律时发干发薄。
-4. **45 – 60 秒｜全指板连贯音阶 + 少量自然泛音**
-   - 从 6 弦空弦（如常用 Drop D 可包含 D2）一路清晰连贯地弹到 1 弦 12–15 品（自然音阶或半音阶均可，每个音自然延音，不要弹断奏），可顺带点缀 2–3 下干净的 12 品 / 7 品自然泛音，填补和弦泛音列之间的窄带频率空隙。
-5. **60 – 75 秒｜回到你的日常常用织体收尾**
-   - 用你平时最常弹的节奏型或指弹织体稳定收尾，最后一个和弦自然延音衰减后结束。
-
-### 拨片还是手指？
-- 理论上 IR 只描述「拾音器 → 麦克风」的频响映射，但**高频段（4 kHz – 16 kHz）需要足够清晰的瞬态能量**才能估计准确。
-- **建议**：
-  - 弹唱/扫弦乐手：用你平时常用的中软/中等厚度拨片即可。
-  - **指弹乐手**：即使你平时纯手指弹奏，也建议在 0–25 秒段落里用**指甲/指背扫弦**（或轻软拨片）补足明亮的高频能量；如果完全不用指甲、只用指肉，请确保多弹一些高把位 1、2 弦音符，防止高频能量过弱。
+> **Pay Special Attention to Seconds 10–20 (Calibration Window)**:
+> Both Cuki Python and Octave GEQ families always use **seconds 10 through 20** to compute 1/3-octave band energy differences. **Never pause, leave silence, or play thin single notes/mutes during seconds 10–20** — keep that window rich, full-range, and steady.
 
 ---
 
-## 五、弹奏注意事项（重点：要不要箱体敲击 & 各类指弹技巧？）
+## 4. What to Play (Recommended 60–75 s Script)
 
-### 核心结论：**不要加入任何箱体敲击（打板）！**
+The goal is clean, sustained string energy across the entire **70 Hz – 16 kHz** guitar spectrum so no frequency band is left under-excited:
 
-很多指弹吉他手会问：“我平时曲子里大量用到打板、拍弦、AM 技巧，录 IR 素材时要不要把这些也弹进去？”
+1. **0–10 s | Open-Chord Strumming (Full-Spectrum Warmup)**
+   - Strum open chords (`E / Em → G → C → D → A / Am`) evenly at a moderate tempo (2–4 strums per chord), letting all 6 strings ring to establish solid low-end fundamentals (down to ~82 Hz) and body resonance.
+2. **10–25 s | Full Open Strumming + Even Arpeggios (Calibration Window)**
+   - Alternate **medium-strength strumming** and **full fingerpicked arpeggios** across `C, G, D, Em, Am, F`. Keep level steady with zero silent gaps so seconds 10–20 cover lows, mids, and highs evenly.
+3. **25–45 s | Moving Up the Neck (Low → 5th → 7th → 9th–12th Frets)**
+   - Play barre chords, high-position open voicings, sixths/tenths, and arpeggios up the fretboard to thoroughly excite 1 kHz – 8 kHz upper mids and highs — ensuring the IR sounds natural for melodies and high voicings, not just cowboy chords.
+4. **45–60 s | Smooth Full-Range Scale + A Few Natural Harmonics**
+   - Play a legato scale (diatonic or chromatic) smoothly from the open 6th string (include D2 if you use Drop D) up to the 1st string 12th–15th fret, letting notes sustain naturally without staccato chopping. Add 2–3 clean natural harmonics at the 12th and 7th frets to fill narrow gaps between chord overtones.
+5. **60–75 s | Everyday Playing Texture & Natural Decay**
+   - Finish with your typical rhythm or fingerstyle groove and let the final chord ring out naturally.
 
-**答案是：绝对不要。** 原因来自声学与 DSP 原理：
-- 下弦枕压电拾音器感应的是**琴桥处琴弦的垂直压力**，而麦克风拾取的是**整把琴向空气辐射的声波**。
-- 当你敲击面板/侧板（Kick / Snare）时，压电对敲击声的拾取比例与麦克风**极度不成比例**（往往麦克风录到极强的低频嘭声或脆响，而压电几乎拾不到或频谱完全不同）。
-- 算法在做频谱比值 `Mic / Piezo` 时，无法区分“这是琴弦还是打板”，会把这种极端差异误判为“该频段需要巨幅提升”，从而在 IR 里强行叠加**畸形的低频轰鸣峰（80–150 Hz）或尖刺中高频**——结果是正常弹琴弦时声音发浑、不自然，而且现场一开音箱就极易啸叫。
-- **指弹乐手正确实战方案**：
-  1. 用**纯琴弦、无打板**的录音生成高质量 IR，让 IR 专注把压电的“塑料味”变成真实木吉他琴声；
-  2. 现场需要打板时，靠**双拾音系统中的面板贴片/内置麦**负责打击乐，或在 IR 效果器中将 `IR Mix / Blend` 调至 **70%–85%**（保留少量直出干声的瞬态冲击力），而不是把打板录进 IR 校准素材。
-
-### 各类演奏技巧对照表
-
-| 类别 | 具体技巧 / 行为 | 是否建议 | 原因说明 |
-| --- | --- | --- | --- |
-| **❌ 严禁加入** | **箱体敲击 / 打板**（拍面板、敲琴桥、敲侧板、大鼓/军鼓模拟） | **不要** | 压电与麦响应比严重失真，会导致 IR 低频轰鸣、高频畸变、现场易啸叫 |
-| **❌ 严禁加入** | **重度拍弦 / 闷音切音**（Slap、Chuck、重度 Palm Mute、AM 技巧） | **不要** | 非谐波宽带冲击瞬态极易削波，且扭曲琴体共振传递函数 |
-| **❌ 严禁加入** | **刻意滑弦擦弦声、指甲刮缠弦、严重打品（Fret Buzz）** | **不要** | 摩擦高频在麦轨占比远高于压电，容易让 IR 高频发毛、刺耳 |
-| **❌ 严禁加入** | **说话、哼唱、跺脚打拍子、呼吸直吹话筒、衣物摩擦琴背、椅子响** | **不要** | 声音只进麦不进压电，会被算法误当成吉他应有频响强行补偿 |
-| **❌ 严禁加入** | **大幅晃动身体 / 改变吉他与麦克风距离角度** | **不要** | 麦克风相位、近讲效应与直达/反射声比例会不断漂移，使平均后的 IR 模糊发虚 |
-| **⚠️ 尽量少用** | **点弦（Tapping）、人工泛音、剧烈推弦、极端强弱动态对比** | **不建议** | 点弦敲指板声响应比异常；过轻段落信噪比低，过重段落易削波 |
-| **✅ 推荐多弹** | **干净的开放和弦/横按扫弦、饱满指弹分解、全把位连贯音阶、少量自然泛音** | **推荐** | 稳定、连续、全频段线性激励，能算出最自然、最耐听的箱体共鸣 IR |
-
-### 额外小贴士
-- **调弦与变调夹**：建议**不夹变调夹**、使用你最常用的标准调弦（或主力降弦，如 Drop D / DADGAD）录制，以保证低音区（70–150 Hz）有充分激励。
-- **琴弦状态**：尽量用状态良好、已拉稳音准的新弦（刚换好弹开 1–2 小时最佳），避免用严重老化发闷的死弦导致 8 kHz 以上高频信息缺失。
-- **坐姿锁定**：录这 60–75 秒时尽量像“定格”一样稳住琴身位置和角度，让麦克风始终对准同一个甜点。
+### Pick or Fingers?
+- Accurate estimation in the upper band (**4 kHz – 16 kHz**) requires clean high-frequency string transients.
+- **Strummers / Flatpickers**: Use your usual medium-light or medium pick.
+- **Fingerstyle Players**: Even if you normally play flesh-only, use **nails / back-of-nail strums** (or a light pick) during 0–25 s, or include plenty of clear upper-fret 1st/2nd-string notes so high frequencies have strong SNR.
 
 ---
 
-## 六、录音后快速自检清单（导入软件前）
+## 5. Playing Precautions (Why Percussive Body Tapping Must Be Excluded)
 
-- [ ] **双轨同步**：Pickup 与 Mic 来自同一遍演奏，起点与总长度完全一致（无 > 50 ms 错位）。
-- [ ] **格式正确**：两个独立的 **单声道（Mono）WAV**，同为 **44.1 kHz** 或 **48 kHz**，推荐 **24-bit**。
-- [ ] **电平健康**：两轨峰值在 **`-12` 至 `-6 dBFS`**，全程 **0 削波**，且常规演奏峰值明显高于 **`-15 dBFS`**（保证 `octave_jf45` 正常工作）。
-- [ ] **时长达标**：总长 **`60–75 秒`**，头尾空白 ≤ 1 秒，且 **第 10–20 秒**演奏饱满无停顿。
-- [ ] **干净无污染**：无箱体敲击/打板、无拍弦切音、无明显房间回声、无监听串音、无电流嗡嗡声。
-- [ ] **软件内验证**：导入 GUI 后确认预检无红字报错及削波/低相关性警告，生成后直接用右侧 **A/B 等响度试听** 盲听对比 `Merged` 与其他基线算法，按真实听感定稿。
-- [ ] **硬件效果器提示（如 NUX Optima Air NAI-5）**：部分硬件 IR Loader 在导入 WAV 时会覆盖文件的 Peak/Unity 归一化并按自身规则重算电平；NUX Optima Air (NAI-5) 实测特性与推荐设置请参阅 [docs/NUX_OPTIMA_AIR_NAI5_NOTES.md](docs/NUX_OPTIMA_AIR_NAI5_NOTES.md)。
+### Bottom Line: **Do NOT include any body percussion / tapping!**
+
+Many fingerstyle guitarists ask whether they should include kick/snare body taps, slaps, or AM techniques during IR capture.
+
+**The answer is a firm NO**, due to acoustics and DSP math:
+- An under-saddle piezo senses **vertical string pressure at the bridge saddle**, whereas a microphone captures **airborne sound radiated by the entire body**.
+- During body taps (kick/snare), the `Mic / Piezo` ratio is **drastically skewed** (the mic picks up huge low-end thump or crisp slap transients that the piezo barely registers or sees with a completely different spectrum).
+- Because the estimator cannot distinguish taps from strings, it interprets that mismatch as a massive required EQ boost, baking **boomy 80–150 Hz peaks or harsh upper-mid spikes** into the IR — making normal string playing muddy and prone to live stage feedback.
+- **Best Practice for Fingerstyle Percussive Players**:
+  1. Generate your IR from a **pure string-only, percussion-free** recording so the IR focuses purely on transforming piezo tone into natural acoustic wood tone.
+  2. Handle live body percussion via a **dual-source soundboard transducer / internal mic**, or set your IR pedal's `IR Mix / Blend` around **70%–85%** (retaining a touch of dry direct transient punch).
+
+### Technique Reference Table
+
+| Category | Technique / Behavior | Recommended? | Why |
+| --- | --- | :---: | --- |
+| **❌ Never Include** | **Body percussion / tapping** (top, bridge, side hits; kick/snare) | **No** | Severely skews Mic/Piezo ratio; causes boomy lows, harsh highs, and live feedback |
+| **❌ Never Include** | **Heavy slap / chuck / palm mutes / AM hits** | **No** | Broadband non-harmonic transients clip easily and distort the body transfer function |
+| **❌ Never Include** | **Deliberate string squeaks, nail scrapes, heavy fret buzz** | **No** | Friction noise is much stronger in the mic than piezo, making the IR bright/scratchy |
+| **❌ Never Include** | **Talking, humming, foot tapping, breath on mic, clothing rub, chair creaks** | **No** | Enters mic only, causing the algorithm to boost noise frequencies |
+| **❌ Never Include** | **Swaying or shifting guitar-to-mic distance/angle** | **No** | Phase, proximity effect, and direct/room balance drift, blurring the averaged IR |
+| **⚠️ Minimize** | **Tapping, artificial harmonics, extreme bends, huge dynamic swings** | **Avoid** | Tapping skews pickup response; very quiet passages lose SNR while huge spikes risk clipping |
+| **✅ Recommended** | **Clean open/barre strums, full arpeggios, smooth full-neck scales, light natural harmonics** | **Yes** | Steady, linear, full-band excitation producing the most natural wooden resonance |
+
+### Extra Tips
+- **Tuning & Capo**: Record **without a capo** in your primary tuning (Standard, Drop D, DADGAD, etc.) so the 70–150 Hz bass region is properly excited.
+- **Strings**: Use fresh, settled strings (broken in for 1–2 hours) rather than dead strings lacking energy above 8 kHz.
+- **Hold Your Posture**: Stay as still as possible during the 60–75 s take so the mic stays locked on one sweet spot.
 
 ---
 
-## 七、常见录音方案 FAQ：XY 立体声合并单声道 & DAW 电平均衡
+## 6. Pre-Import Quick Checklist
 
-### 1. 可以用 XY 立体声录制，再在 DAW 里合并成单声道吗？
-- **结论**：**可用，但不是首选**。优先推荐使用**单支好麦直录单声道**；如果手里只有 Zoom H4n/H5/H6 等 XY 录音笔或已经搭好同点 XY，XY 是所有立体声制式里**最适合合并成单声道**的一种。
-- **原因**：
-  - 木吉他近距（25–40 cm）下是面声源，即便 XY 是同点重合制式，两支振膜间仍有 1–2 cm 微小间距，合并后高频（约 5–12 kHz）可能轻微变暗，且环境声占比略高于单支心形麦。
-  - 但由于 XY 时间差极小，只要两路**增益一致、极性未反相**，合并单声道（Mono Sum）基本不会出现严重相位抵消，相当于一支稍宽指向的麦，能兼顾琴颈清晰度与琴桥厚度。
-- **避坑**：**严禁把 AB 间距式、ORTF 或「12 品 + 琴桥」分开架设的双麦直接合并成单声道**，声程差会引发严重梳状滤波（空洞/塑料管子味），导致生成的 IR 音色失真。
-- **实操建议**：如果用 XY，请在 DAW 里戴耳机对比听 **`单取 L 轨`**、**`单取 R 轨`**、**`L+R 合并单声道`**，哪一个单声道听起来最自然、无发薄或相位感，就导出哪一个喂给本工具。
-
-### 2. 录音后可以在 DAW 里“均衡电平”吗？
-取决于使用**静态缩放**还是**动态处理**：
-
-| DAW 操作方式 | 是否建议 | 原因说明 |
-| --- | --- | --- |
-| **静态 Clip Gain / 峰值标准化（Peak Normalize）**（例如把两轨峰值拉到 `-6 dBFS`） | **✅ 允许（原录偏轻时推荐）** | 整轨乘以常数属于纯线性增益，不改变频响曲线；同时能帮助偏轻的录音跨过 `octave_jf45` 的 `-15 dBFS`（`0.178`）最低峰值门槛。*（前提：原录音本身底噪要低，避免把极小声轨硬拉放大底噪。）* |
-| **压缩器（Compressor）、限制器（Limiter）、自动增益（AGC / Rider）** | **❌ 严禁使用** | 压电与麦克风瞬态差异大，动态处理器会随时间改变 `Mic / Piezo` 比例并引入非线性失真，破坏 IR 的线性传递函数估计。 |
-| **静态 EQ** | **Pickup 轨 ❌ 禁止；Mic 轨一般不加** | Pickup 轨必须保持 100% 原始干声（与演出输入一致）；Mic 轨原则上保持原声，仅当你明确想把某种轻度塑形（如微切房间低频浑浊）永久固化进 IR 时，才可对 Mic 轨做极轻度静态 EQ。 |
+- [ ] **Synchronized Take**: Pickup and Mic are from the exact same take with identical start/end points (`≤ 50 ms` offset).
+- [ ] **Correct Format**: Two separate **mono WAV** files at **44.1 kHz** or **48 kHz**, **24-bit PCM** recommended.
+- [ ] **Healthy Levels**: Peaks around **`-12` to `-6 dBFS`**, **zero clipping**, and normal playing peaks clearly above **`-15 dBFS`** (for `octave_jf45`).
+- [ ] **Full Duration**: **`60–75 s`** total, ≤ 1 s silence at ends, with **seconds 10–20** full and uninterrupted.
+- [ ] **Clean Audio**: No body percussion, slap/chuck mutes, monitor bleed, room echo, or hum.
+- [ ] **Verify in Software**: Check preflight for zero errors/clipping/low-correlation warnings, then use equal-loudness **A/B Audition** to judge `Merged` vs. baseline variants by ear.
+- [ ] **Hardware Loader Note (e.g., NUX Optima Air NAI-5)**: Some hardware pedals re-normalize imported WAVs internally and ignore Peak/Unity scaling. See [docs/NUX_OPTIMA_AIR_NAI5_NOTES.md](docs/NUX_OPTIMA_AIR_NAI5_NOTES.md) for measured NAI-5 behavior and optimal gain staging.
 
 ---
 
-## Quick Summary (English)
+## 7. FAQ: XY Stereo Summing & DAW Level Balancing
 
-- **Setup**: Record Pickup/Piezo (Hi-Z, flat EQ, no FX) and Reference Mic (12th–14th fret, 25–40 cm, slightly angled toward bridge, no FX, headphones only) **simultaneously in one take**, exported as **two separate mono WAVs** at **44.1 kHz or 48 kHz (24-bit)** with identical start/end points.
-- **Levels**: Target peaks at **-12 to -6 dBFS**, **zero clipping** (`< 0.999`), and avoid recording too quietly (keep normal playing peaks well above **-15 dBFS** so `octave_jf45` segments pass its `0.178` peak floor).
-- **Duration**: **60–75 seconds** (Cuki/Octave GEQ require ≥ 20 s and fit on **seconds 10–20**; `octave_jf45` requires **≥ 51 s** at 44.1 kHz / ≥ 47 s at 48 kHz). Keep **seconds 10–20** full and steady with zero silence.
-- **What to Play**: Open-chord strumming → steady chords & arpeggios (especially during 10–20 s) → moving up the neck (5th–12th frets) → smooth full-range scale + a few clean natural harmonics.
-- **What to Avoid**: **NO body percussion / percussive tapping (kick/snare)**, **NO slap/chuck/heavy palm mutes**, minimal string squeak/fret buzz, no talking/foot-tapping/monitor bleed, and keep your guitar-to-mic position steady throughout the take.
+### 7.1 Should I record with an XY stereo pair and sum it to mono in a DAW?
+
+- **Verdict**: **Workable, but not first choice.** A **single well-placed mono microphone** is still preferred. However, if you only own an XY recorder (e.g., Zoom H4n/H5/H6) or already have a coincident XY pair set up, XY is the **safest stereo technique to mono-sum**.
+- **Why**:
+  - At 25–40 cm, an acoustic guitar is an extended surface source, not a point source. Even coincident XY capsules sit 1–2 cm apart, so summing can gently soften highs (~5–12 kHz) and pick up slightly more room ambiance than a single cardioid mic.
+  - Because inter-capsule time delay is minimal, summing matched-gain, in-phase XY tracks avoids severe phase cancellation and acts roughly like a wider-pattern single mic balancing neck clarity and bridge warmth.
+- **What to Avoid**: **Never mono-sum spaced AB, ORTF, or dual-mic "12th fret + bridge" recordings.** Path-length differences cause severe comb filtering (hollow/tubular tone) that ruins the IR.
+- **Practical Workflow**: If using XY, audition **`L only`**, **`R only`**, and **`L+R mono sum`** on headphones in your DAW, and export whichever single mono track sounds most natural and phase-clean.
+
+### 7.2 Can I balance or normalize track levels in a DAW before generating IRs?
+
+It depends on whether the processing is **static (linear)** or **dynamic (nonlinear)**:
+
+| DAW Operation | Recommended? | Why |
+| --- | :---: | --- |
+| **Static Clip Gain / Peak Normalize** (e.g., normalize each track peak to `-6 dBFS`) | **✅ Yes (helpful if recorded quietly)** | Multiplying an entire track by a constant is strictly linear and preserves frequency response while helping quiet takes clear `octave_jf45`'s `-15 dBFS` (`0.178`) floor. *(Ensure original noise floor is clean; do not boost tiny recordings by 20–30 dB.)* |
+| **Compressor / Limiter / Auto-Gain (AGC / Vocal Rider)** | **❌ Never** | Pickup and mic transients differ dramatically; dynamics processing varies the `Mic / Piezo` ratio over time and adds nonlinear distortion, breaking linear IR estimation. |
+| **Static EQ** | **Pickup: ❌ Never; Mic: Generally No** | Keep the Pickup track 100% raw (matching live input into the IR). Keep the Mic track natural unless you deliberately want a gentle static cut (e.g., taming slight room mud) permanently baked into the IR. |
