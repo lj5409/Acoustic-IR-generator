@@ -6,10 +6,18 @@ on:
       - "v*"
   workflow_dispatch:
     inputs:
-      version:
-        description: "Version override without leading 'v' (optional, defaults to pyproject.toml)"
+      release_tag:
+        description: "Tag to publish/update on GitHub Releases (e.g. v1.0.0; leave empty to build artifacts only)"
         required: false
         default: ""
+      platforms:
+        description: "Target platforms to build"
+        type: choice
+        default: "all"
+        options:
+          - "all"
+          - "windows-x64"
+          - "macos-arm64"
 
 permissions:
   contents: write
@@ -47,6 +55,10 @@ jobs:
             label: windows-x64
           - os: macos-latest
             label: macos-arm64
+    if: >-
+      github.event_name != 'workflow_dispatch' ||
+      inputs.platforms == 'all' ||
+      inputs.platforms == matrix.label
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout repository
@@ -66,8 +78,8 @@ jobs:
         run: |
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             RAW_VER="${GITHUB_REF_NAME#v}"
-          elif [[ -n "${{ inputs.version }}" ]]; then
-            RAW_VER="${{ inputs.version }}"
+          elif [[ -n "${{ inputs.release_tag }}" ]]; then
+            RAW_VER="${{ inputs.release_tag }}"
             RAW_VER="${RAW_VER#v}"
           else
             RAW_VER="$(uv run --python 3.12 python -c "import tomllib, pathlib; print(tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8'))['project']['version'])")"
@@ -88,30 +100,57 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, build]
+    if: >-
+      always() &&
+      needs.test.result == 'success' &&
+      (startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != '')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Download all build artifacts
+      - name: Download available build artifacts
         uses: actions/download-artifact@v4
         with:
+          pattern: dist-*
           path: artifacts
           merge-multiple: true
 
-      - name: Combine SHA256SUMS.txt
+      - name: Verify at least one archive exists
         run: |
+          ls -la artifacts
+          compgen -G "artifacts/*.zip" >/dev/null || { echo "No built ZIP artifacts found."; exit 1; }
+
+      - name: Resolve target tag & merge SHA256SUMS.txt
+        id: rel
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="${{ inputs.release_tag }}"
+          fi
+          VER="${TAG#v}"
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "ver=${VER}" >> "${GITHUB_OUTPUT}"
+
           cd artifacts
-          cat *.sha256 | sort -k2 > SHA256SUMS.txt
+          # Preserve existing checksums when appending another platform to an existing release.
+          if gh release download "${TAG}" -p "SHA256SUMS.txt" -O existing_sums.txt >/dev/null 2>&1; then
+            cat existing_sums.txt *.sha256 | awk '{sums[$2]=$0} END {for (k in sums) print sums[k]}' | sort -k2 > SHA256SUMS.txt
+            rm -f existing_sums.txt
+          else
+            cat *.sha256 | sort -k2 > SHA256SUMS.txt
+          fi
           rm -f *.sha256
-          ls -lh
+          cat SHA256SUMS.txt
 
       - name: Generate bilingual release notes
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          VER="${TAG#v}"
+          TAG="${{ steps.rel.outputs.tag }}"
+          VER="${{ steps.rel.outputs.ver }}"
           cat <<EOF > release_notes.md
           # Acoustic IR Generator ${TAG}
 
@@ -159,7 +198,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
+          TAG="${{ steps.rel.outputs.tag }}"
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" artifacts/* --clobber
             gh release edit "${TAG}" --notes-file release_notes.md
