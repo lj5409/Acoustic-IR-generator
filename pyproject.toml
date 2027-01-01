@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "vics-ir-generator"
-version = "0.1.0"
-description = "Guitar IR generator script"
+version = "1.0.0"
+description = "Acoustic guitar IR generator (Desktop GUI, batch CLI, and browser DSP)"
 requires-python = ">=3.10"
 dependencies = [
     "matplotlib>=3.10.0",
@@ -20,6 +20,7 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest>=8.0.0"]
+packaging = ["pyinstaller>=6.11.0"]
 
 [project.scripts]
 vics-ir-generator = "vics_ir_generator:main"

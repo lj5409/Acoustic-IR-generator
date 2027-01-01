@@ -1,0 +1,170 @@
+name: Build & Release Desktop App
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version override without leading 'v' (optional, defaults to pyproject.toml)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Run Python & JS Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python 3.12
+        run: uv python install 3.12
+
+      - name: Run pytest suite
+        run: uv run --python 3.12 --group dev pytest -q
+
+      - name: Run JavaScript DSP tests
+        run: node --test tests/dsp.test.mjs
+
+  build:
+    name: Build Portable App (${{ matrix.label }})
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: windows-x64
+          - os: macos-14
+            label: macos-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python 3.12
+        run: uv python install 3.12
+
+      - name: Resolve release version
+        id: ver
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            RAW_VER="${GITHUB_REF_NAME#v}"
+          elif [[ -n "${{ inputs.version }}" ]]; then
+            RAW_VER="${{ inputs.version }}"
+            RAW_VER="${RAW_VER#v}"
+          else
+            RAW_VER="$(uv run --python 3.12 python -c "import tomllib, pathlib; print(tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8'))['project']['version'])")"
+          fi
+          echo "version=${RAW_VER}" >> "${GITHUB_OUTPUT}"
+
+      - name: Build portable package & run smoke test
+        run: uv run --python 3.12 --group packaging python packaging/build_release.py --version "${{ steps.ver.outputs.version }}"
+
+      - name: Upload portable archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.label }}
+          path: |
+            release_dist/*.zip
+            release_dist/*.sha256
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Combine SHA256SUMS.txt
+        run: |
+          cd artifacts
+          cat *.sha256 | sort -k2 > SHA256SUMS.txt
+          rm -f *.sha256
+          ls -lh
+
+      - name: Generate bilingual release notes
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VER="${TAG#v}"
+          cat <<EOF > release_notes.md
+          # Acoustic IR Generator ${TAG}
+
+          免安装绿色桌面版（无需安装 Python 或命令行） / Zero-install portable desktop release (no Python or terminal required).
+
+          ---
+
+          ## 下载与使用（简体中文）
+
+          从下方 **Assets** 下载对应系统的压缩包：
+          - **Windows (64位)**：\`Acoustic-IR-Generator-v${VER}-windows-x64.zip\`
+            1. 将整个 ZIP 压缩包**完整解压**到一个文件夹（不要直接在压缩包预览里打开）。
+            2. 双击文件夹内的 **\`AcousticIRGenerator.exe\`** 即可运行（请保持它与同目录的 \`_internal\` 文件夹在一起）。
+            3. 如 Windows SmartScreen 弹出「Windows 已保护你的电脑」，因为个人开源软件未购买付费数字签名证书，点击 **「更多信息」→「仍要运行」** 即可。
+          - **macOS (Apple Silicon / M1–M4)**：\`Acoustic-IR-Generator-v${VER}-macos-arm64.zip\`
+            1. 解压后将 **\`Acoustic IR Generator.app\`** 拖入「应用程序」或留在当前目录。
+            2. 首次打开若 macOS 提示「无法验证开发者」：先右键（或按住 Control 点击）图标 → 选择「打开」；在 macOS Sequoia 15+ 上，尝试打开一次后前往 **「系统设置 → 隐私与安全性」** 拉到底部点击 **「仍要打开」**（或在终端执行 \`xattr -dr com.apple.quarantine "Acoustic IR Generator.app"\`）。
+
+          压缩包内已附带：
+          - \`START_HERE_使用说明.txt\`（快速上手指南）
+          - \`RECORDING_INSTRUCTIONS.zh-CN.md\` / \`RECORDING_INSTRUCTIONS.md\`（60–75 秒双轨录音指南与常见 FAQ）
+          - \`docs/NUX_OPTIMA_AIR_NAI5_NOTES.zh-CN.md\` / \`docs/NUX_OPTIMA_AIR_NAI5_NOTES.md\`（NUX Optima Air NAI-5 实测与增益架构建议）
+
+          ---
+
+          ## Download & Quick Start (English)
+
+          Download the archive for your OS from **Assets** below:
+          - **Windows (x64)**: \`Acoustic-IR-Generator-v${VER}-windows-x64.zip\`
+            1. Extract the entire ZIP archive to a folder first.
+            2. Double-click **\`AcousticIRGenerator.exe\`** (keep it alongside the \`_internal\` folder).
+            3. If Windows SmartScreen warns *"Windows protected your PC"* (unsigned open-source app), click **More info → Run anyway**.
+          - **macOS (Apple Silicon / M1–M4)**: \`Acoustic-IR-Generator-v${VER}-macos-arm64.zip\`
+            1. Extract the ZIP and move **\`Acoustic IR Generator.app\`** to Applications (or run it in place).
+            2. On first launch, right-click → **Open** (on macOS Sequoia 15+, go to **System Settings → Privacy & Security → Open Anyway**, or run \`xattr -dr com.apple.quarantine "Acoustic IR Generator.app"\`).
+
+          ### What's Included
+          - Two-stage **Merged (GEQ Hybrid)** acoustic IR algorithm plus 8 baseline/Octave variants (9 total).
+          - Bilingual **English / 简体中文** desktop GUI with Gear Presets, preflight checks, dual-panel frequency response plots, and equal-loudness A/B auditioning.
+          - Bundled bilingual Recording Guide & NUX Optima Air (NAI-5) hardware loader notes.
+          - \`SHA256SUMS.txt\` for archive integrity verification.
+          EOF
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" artifacts/* --clobber
+            gh release edit "${TAG}" --notes-file release_notes.md
+          else
+            gh release create "${TAG}" artifacts/* \
+              --title "Acoustic IR Generator ${TAG}" \
+              --notes-file release_notes.md
+          fi

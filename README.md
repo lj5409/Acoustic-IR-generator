@@ -28,7 +28,23 @@ A desktop, CLI, and browser DSP toolkit for generating **acoustic guitar Impulse
 
 ---
 
-## Quick Start
+## Download Prebuilt App (No Coding Needed)
+
+If you just want to use the desktop app without installing Python or touching the command line, download the portable green package from **[GitHub Releases](https://github.com/lj5409/Acoustic-IR-generator/releases/latest)**:
+
+- **Windows (x64)**: Download `Acoustic-IR-Generator-v*-windows-x64.zip`
+  1. Extract the entire ZIP archive to a folder (keep `AcousticIRGenerator.exe` together with `_internal/`).
+  2. Double-click **`AcousticIRGenerator.exe`** to launch.
+  3. If Windows SmartScreen warns *"Windows protected your PC"* (normal for unsigned open-source software), click **More info → Run anyway**.
+- **macOS (Apple Silicon / M1–M4)**: Download `Acoustic-IR-Generator-v*-macos-arm64.zip`
+  1. Extract the ZIP and drag **`Acoustic IR Generator.app`** into Applications (or run it directly).
+  2. On first launch, right-click → **Open** (on macOS Sequoia 15+, go to **System Settings → Privacy & Security → Open Anyway**, or run `xattr -dr com.apple.quarantine "Acoustic IR Generator.app"`).
+
+> Each portable archive already includes `START_HERE_使用说明.txt`, the bilingual Recording Guide, and the NUX Optima Air (NAI-5) notes.
+
+---
+
+## Quick Start (From Source)
 
 ### Prerequisites
 

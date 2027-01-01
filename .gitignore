@@ -3,3 +3,6 @@ __pycache__
 output.wav
 output.png
 .DS_Store
+build/
+dist/
+release_dist/

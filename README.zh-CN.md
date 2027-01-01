@@ -28,7 +28,23 @@
 
 ---
 
-## 快速开始
+## 普通用户直接下载（免安装绿色版，无需编程）
+
+如果你只是想直接生成木吉他 IR、不想折腾 Python 或命令行，直接前往 **[GitHub Releases](https://github.com/lj5409/Acoustic-IR-generator/releases/latest)** 下载对应系统的免安装压缩包即可：
+
+- **Windows（64 位）**：下载 `Acoustic-IR-Generator-v*-windows-x64.zip`
+  1. 将压缩包**完整解压**到任意目录（请保持 `AcousticIRGenerator.exe` 与同目录的 `_internal` 文件夹在一起）。
+  2. 双击 **`AcousticIRGenerator.exe`** 即可打开软件。
+  3. 如 Windows SmartScreen 弹出「Windows 已保护你的电脑」（个人开源软件未购买付费数字签名证书的正常提示），点击 **「更多信息」→「仍要运行」**。
+- **macOS（Apple Silicon / M1–M4）**：下载 `Acoustic-IR-Generator-v*-macos-arm64.zip`
+  1. 解压后将 **`Acoustic IR Generator.app`** 拖入「应用程序」或直接打开。
+  2. 首次打开若提示「无法验证开发者」，请右键（或按住 Control 点击）图标 → 选择 **「打开」**；在 macOS Sequoia 15+ 上，尝试打开一次后前往 **「系统设置 → 隐私与安全性」** 拉到底部点击 **「仍要打开」**（或终端执行 `xattr -dr com.apple.quarantine "Acoustic IR Generator.app"`）。
+
+> 压缩包内已自带 `START_HERE_使用说明.txt`、中英文录音指南及 NUX Optima Air (NAI-5) 实测说明。
+
+---
+
+## 开发者快速开始（源码运行）
 
 ### 环境要求
 
